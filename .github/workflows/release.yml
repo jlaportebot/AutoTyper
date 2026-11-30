@@ -59,6 +59,8 @@ jobs:
         with:
           name: AutoTyper-windows-x64
           path: staging/*
+          # Released binaries: 14 days, not the 90-day default.
+          retention-days: 14
           if-no-files-found: error
 
   linux:
@@ -108,6 +110,8 @@ jobs:
         with:
           name: AutoTyper-linux-${{ matrix.arch }}
           path: dist/AutoTyper-*-linux-${{ matrix.arch }}.AppImage
+          # Released binaries: 14 days, not the 90-day default.
+          retention-days: 14
           if-no-files-found: error
 
   macos:
@@ -146,6 +150,8 @@ jobs:
         with:
           name: AutoTyper-macos-${{ matrix.arch }}
           path: dist/AutoTyper-*-macos-${{ matrix.arch }}.dmg
+          # Released binaries: 14 days, not the 90-day default.
+          retention-days: 14
           if-no-files-found: error
 
   publish:

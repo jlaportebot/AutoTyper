@@ -44,4 +44,6 @@ jobs:
         with:
           name: AutoTyper-macos-${{ matrix.arch }}
           path: dist/AutoTyper-*-macos-${{ matrix.arch }}.dmg
+          # Per-push/PR build: 1 day is enough to debug it.
+          retention-days: 1
           if-no-files-found: error
