@@ -54,4 +54,6 @@ jobs:
           path: |
             dist/AutoTyper.exe
             AutoTyper-*-windows-x64.zip
+          # Per-push/PR build: 1 day is enough to debug it.
+          retention-days: 1
           if-no-files-found: error
