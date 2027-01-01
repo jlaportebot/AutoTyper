@@ -76,13 +76,25 @@ def load_settings():
     return _merge_with_defaults(saved)
 
 
+def _replace_file(path, text):
+    """Write ``text`` to a temporary file, then swap it in, so a failure loses nothing."""
+    target = os.path.realpath(path)
+    temporary = f"{target}.tmp"
+    try:
+        with open(temporary, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(temporary, target)
+    finally:
+        if os.path.exists(temporary):
+            os.remove(temporary)
+
+
 def save_settings(settings):
     """Persist settings; never raises so the UI can always close cleanly."""
     path = settings_path()
     try:
         payload = json.dumps(settings)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write(payload)
+        _replace_file(path, payload)
     except (OSError, TypeError) as exc:
         logger.warning("Could not save settings to %s: %s", path, exc)

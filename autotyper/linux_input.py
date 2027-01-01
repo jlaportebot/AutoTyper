@@ -328,6 +328,15 @@ class LinuxInput:
         """Title bar text of a window handle; empty if it cannot be read."""
         return read_window_title(self.display, handle)
 
+    def window_exists(self, handle):
+        """False once the window has been destroyed."""
+        try:
+            self.display.create_resource_object("window", handle).get_attributes()
+        except error.XError as exc:
+            logger.debug("Window %s is gone: %s", handle, exc)
+            return False
+        return True
+
     def _active_window_id(self):
         """Window id from ``_NET_ACTIVE_WINDOW``, or None without a window manager."""
         atom = self.display.intern_atom("_NET_ACTIVE_WINDOW")

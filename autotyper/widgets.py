@@ -4,6 +4,8 @@ import tkinter as tk
 
 from .gui_colors import COLORS
 
+PRIMARY_PADDING = 28
+
 
 class Button(tk.Label):
     """A flat label styled as a button."""
@@ -19,12 +21,24 @@ class Button(tk.Label):
             padx=16,
             pady=7,
             cursor="hand2",
+            takefocus=1,
+            highlightthickness=1,
+            highlightbackground=master.cget("bg"),
+            highlightcolor=COLORS["text"],
             **kwargs,
         )
         self._paint(False)
         self.bind("<Enter>", lambda _event: self._paint(True))
         self.bind("<Leave>", lambda _event: self._paint(False))
-        self.bind("<Button-1>", lambda _event: self.enabled and self.command())
+        for sequence in ("<Button-1>", "<space>", "<Return>", "<KP_Enter>"):
+            self.bind(sequence, self._invoke)
+        if kind == "primary":
+            self.config(padx=PRIMARY_PADDING)
+
+    def _invoke(self, _event=None):
+        """Run the command unless the button is disabled."""
+        if self.enabled:
+            self.command()
 
     def _paint(self, hover):
         """Repaint the button for its current state."""
@@ -43,7 +57,7 @@ class Button(tk.Label):
             self.config(text=text)
         if enabled is not None:
             self.enabled = enabled
-            self.config(cursor="hand2" if enabled else "arrow")
+            self.config(cursor="hand2" if enabled else "arrow", takefocus=int(enabled))
         if kind is not None:
             self.kind = kind
         self._paint(False)
@@ -85,10 +99,12 @@ class Slider(tk.Frame):
             orient="horizontal",
             variable=self.var,
             showvalue=False,
-            bg=COLORS["bg"],
+            bg=COLORS["dim"],
             troughcolor=COLORS["line"],
             activebackground=COLORS["accent"],
-            highlightthickness=0,
+            highlightthickness=1,
+            highlightbackground=COLORS["bg"],
+            highlightcolor=COLORS["accent"],
             bd=0,
             sliderrelief="flat",
             sliderlength=14,

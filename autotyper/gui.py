@@ -14,10 +14,10 @@ import time
 
 from .clipboard import read_clipboard_html
 from .editor import StyledText
-from .engine import Typist
+from .engine import Typist, window_is_gone
 from .errors import InputBackendError
 from .gui_colors import COLORS
-from .input_factory import create_backend
+from .input_factory import create_backend, session_warning
 from .keys import KEY_ESCAPE, KEY_LEFT_BUTTON
 from .pacing import (
     MAX_REST_EVERY_UI,
@@ -38,6 +38,7 @@ from .richtext import (
 from .settings import load_settings, save_settings
 from .typos import MAX_CATCH_KEYS, MAX_TYPO_PERCENT, typo_settings, weave_typos
 from .widgets import Button, Slider
+from .window import clamp_geometry, client_geometry, dpi_scale, move_client_to, remap
 
 APP_NAME = "AutoTyper"
 WINDOW_WIDTH = 600
@@ -62,6 +63,8 @@ TEXT_FILE_TYPES = [
 HTML_SUFFIXES = (".html", ".htm")
 FORMAT_HINT = "Formatting kept. Set the font and size in your document before Go."
 SIDE_PADDING = 22
+TASKBAR_ALLOWANCE = 80
+TARGET_GONE_MESSAGE = "The picked window was closed or hidden. Pick the spot again."
 STYLE_SHORTCUT_LETTERS = (("b", Style.BOLD), ("i", Style.ITALIC), ("u", Style.UNDERLINE))
 DECODE_ERRORS = "replace"
 FONT_CANDIDATES = {
@@ -134,13 +137,28 @@ class AutoTyperApp:
         self.root = tk.Tk()
         self.root.title(APP_NAME)
         self.root.configure(bg=COLORS["bg"])
-        self.root.geometry(f"{WINDOW_WIDTH}x{WINDOW_HEIGHT}")
-        self.root.minsize(MIN_WIDTH, MIN_HEIGHT)
+        self._size_window()
         self.root.attributes("-topmost", True)
         self._build_fonts()
         self._build_ui()
         self._wire_events()
         self.refresh()
+        self.session_warning = session_warning()
+        self.say(self.session_warning)
+
+    def _px(self, pixels):
+        """A pixel size adjusted for the display's DPI."""
+        return round(pixels * self.scale)
+
+    def _size_window(self):
+        """Set the starting and minimum size, never larger than the screen."""
+        self.scale = dpi_scale(self.root)
+        room = self.root.winfo_screenheight() - TASKBAR_ALLOWANCE
+        self.min_size = (self._px(MIN_WIDTH), min(self._px(MIN_HEIGHT), room))
+        height = min(self._px(WINDOW_HEIGHT), room)
+        self.saved_geometry = f"{self._px(WINDOW_WIDTH)}x{height}+0+0"
+        self.root.geometry(f"{self._px(WINDOW_WIDTH)}x{height}")
+        self.root.minsize(*self.min_size)
 
     def _build_fonts(self):
         """Resolve the UI font families available on this machine."""
@@ -221,10 +239,14 @@ class AutoTyperApp:
         ).pack(side="right", pady=(8, 0))
 
         self._build_target_section()
-        self._build_text_section()
-        self._build_speed_section()
-        self._build_mistakes_section()
-        self._build_footer()
+        text_section = self._build_text_section()
+        speed_section = self._build_speed_section()
+        mistakes_section = self._build_mistakes_section()
+        footer = self._build_footer()
+        # Pack from the bottom ahead of the editor, so a short window shrinks the
+        # editor instead of cutting off the Go button. Focus order is unchanged.
+        for widget in (self.message_label, footer, mistakes_section, speed_section):
+            widget.pack_configure(side="bottom", before=text_section)
         self._build_mini_bar()
 
     def _build_target_section(self):
@@ -282,10 +304,14 @@ class AutoTyperApp:
         self._button(tools, "Open", self.open_file).pack(side="right", padx=(0, 6))
         self.format_button = self._button(tools, self._format_label(), self.toggle_formatting)
         self.format_button.pack(side="right", padx=(0, 6))
+        for button in tools.pack_slaves()[:0:-1]:
+            button.lift()
+        tools.pack_configure(side="bottom", before=frame)
+        return wrap
 
     def _build_speed_section(self):
         """Section 03: speed, rhythm and start delay."""
-        _, body = self._section(self.main_view, "03", "Speed & timing")
+        wrap, body = self._section(self.main_view, "03", "Speed & timing")
         self.slider_wpm = self._slider(
             body, "Words / minute", 10, 200, self.config["wpm"], "", self.refresh
         )
@@ -297,10 +323,11 @@ class AutoTyperApp:
         )
         for slider in (self.slider_wpm, self.slider_variation, self.slider_delay):
             slider.pack(fill="x", pady=1)
+        return wrap
 
     def _build_mistakes_section(self):
         """Section 04: how often to slip, and how late a slip may be noticed."""
-        _, body = self._section(self.main_view, "04", "Mistakes & breaks")
+        wrap, body = self._section(self.main_view, "04", "Mistakes & breaks")
         self.slider_typos = self._slider(
             body, "Typos", 0, MAX_TYPO_PERCENT, self.config["typos"], "%", self.refresh
         )
@@ -320,6 +347,7 @@ class AutoTyperApp:
             self.slider_rest_for,
         ):
             slider.pack(fill="x", pady=1)
+        return wrap
 
     def rest_settings(self):
         """The break settings chosen with the Break sliders (0 seconds = no breaks)."""
@@ -344,9 +372,10 @@ class AutoTyperApp:
             font=self.font_ui,
             fg=COLORS["warn"],
             bg=COLORS["bg"],
-            wraplength=MIN_WIDTH - 2 * SIDE_PADDING,
+            wraplength=self._px(MIN_WIDTH - 2 * SIDE_PADDING),
         )
         self.message_label.pack(fill="x", padx=22, pady=(0, 10))
+        return footer
 
     def _build_mini_bar(self):
         """The floating control bar shown while typing."""
@@ -491,8 +520,12 @@ class AutoTyperApp:
         path = filedialog.askopenfilename(filetypes=TEXT_FILE_TYPES)
         if not path:
             return
-        with open(path, encoding="utf-8", errors=DECODE_ERRORS) as handle:
-            content = handle.read().replace("\r\n", "\n")
+        try:
+            with open(path, encoding="utf-8", errors=DECODE_ERRORS) as handle:
+                content = handle.read().replace("\r\n", "\n")
+        except OSError as exc:
+            self.say(f"Could not open the file: {exc.strerror or exc}", COLORS["bad"])
+            return
         if path.lower().endswith(HTML_SUFFIXES):
             self.editor.set_runs(runs_from_html(content))
         else:
@@ -530,7 +563,7 @@ class AutoTyperApp:
         self.root.deiconify()
         self.pick_button.set(enabled=True)
         if not spot:
-            self.say("Pick cancelled.")
+            self.say(f"Pick cancelled. {self.session_warning}".strip())
             return
         self.state["spot"] = spot
         self.state["handle"] = self.backend.root_window_at(*spot)
@@ -591,6 +624,10 @@ class AutoTyperApp:
         try:
             if not self._countdown(typist, delay):
                 return
+            if window_is_gone(self.backend, self.state["handle"]):
+                typist.abort()
+                self.events.put(("message", TARGET_GONE_MESSAGE, COLORS["bad"]))
+                return
             self.backend.click(*self.state["spot"])
             time.sleep(CLICK_SETTLE_DELAY)
             typist.target = self.backend.foreground()
@@ -616,30 +653,35 @@ class AutoTyperApp:
     # ------------------------------------------------------------------
     def show_mini(self):
         """Collapse the window into the floating control bar."""
+        self.root.update_idletasks()
+        self.saved_geometry = client_geometry(self.root)
         self.main_view.pack_forget()
         self.mini.pack(fill="both", expand=True)
         self.root.minsize(1, 1)
-        screen_w = self.root.winfo_screenwidth()
-        screen_h = self.root.winfo_screenheight()
-        x = screen_w - MINI_WIDTH - MINI_MARGIN
-        y = screen_h - MINI_HEIGHT - MINI_BOTTOM_GAP
+        width, height = self._px(MINI_WIDTH), self._px(MINI_HEIGHT)
+        x = self.root.winfo_screenwidth() - width - MINI_MARGIN
+        y = self.root.winfo_screenheight() - height - MINI_BOTTOM_GAP
         spot_x, spot_y = self.state["spot"]
         if self._overlaps_spot(x, y, spot_x, spot_y):
             y = MINI_MARGIN
-        self.root.geometry(f"{MINI_WIDTH}x{MINI_HEIGHT}+{x}+{y}")
-        self.root.overrideredirect(True)
+        remap(self.root, f"{width}x{height}+{x}+{y}", borderless=True)
 
     def _overlaps_spot(self, x, y, spot_x, spot_y):
         """True if the mini bar would cover the target spot."""
-        return x - 10 <= spot_x <= x + MINI_WIDTH + 10 and y - 40 <= spot_y <= y + MINI_HEIGHT + 10
+        return (
+            x - 10 <= spot_x <= x + self._px(MINI_WIDTH) + 10
+            and y - 40 <= spot_y <= y + self._px(MINI_HEIGHT) + 10
+        )
 
     def show_main(self):
         """Restore the full window."""
-        self.root.overrideredirect(False)
         self.mini.pack_forget()
         self.main_view.pack(fill="both", expand=True)
-        self.root.minsize(MIN_WIDTH, MIN_HEIGHT)
-        self.root.geometry(f"{WINDOW_WIDTH}x{WINDOW_HEIGHT}")
+        screen = (self.root.winfo_screenwidth(), self.root.winfo_screenheight())
+        geometry = clamp_geometry(self.saved_geometry, screen)
+        remap(self.root, geometry, borderless=False)
+        move_client_to(self.root, geometry)
+        self.root.minsize(*self.min_size)
         self.go_button.set(enabled=True)
 
     # ------------------------------------------------------------------
@@ -682,6 +724,7 @@ class AutoTyperApp:
             self.mini_info.config(text="Returning to your window…")
         elif state == STATE_COUNTDOWN:
             self.mini_state.config(text=f"STARTING IN {info}", fg=COLORS["dim"])
+            self.mini_pause.set("Pause")
             self.mini_info.config(text="Esc to cancel")
         elif state in (STATE_DONE, STATE_STOPPED):
             self.show_main()

@@ -7,6 +7,7 @@ The engine is platform independent. It talks to a backend that provides:
 * ``key_down(key)``      - True while a physical key is held (see ``keys.py``)
 * ``foreground()``       - handle of the focused window
 * ``focus(handle)``      - bring a window back to the foreground
+* ``window_exists(handle)`` - optional; False once a window has been closed
 
 A backend that can only activate a whole application (macOS) may also provide
 ``same_application(first, second)``; after a resume the engine then accepts
@@ -27,6 +28,17 @@ STATE_PAUSED = "paused"
 STATE_RESUMING = "resuming"
 RESULT_DONE = "done"
 RESULT_STOPPED = "stopped"
+REASON_F9 = "Paused (F9)"
+REASON_SWITCHED = "Paused - you switched windows"
+REASON_CLOSED = "Paused - the target window was closed"
+
+
+def window_is_gone(backend, handle):
+    """True if the backend can tell that the window no longer exists."""
+    window_exists = getattr(backend, "window_exists", None)
+    if handle is None or window_exists is None:
+        return False
+    return not window_exists(handle)
 
 
 class Typist:
@@ -120,7 +132,7 @@ class Typist:
                 self._stop.set()
                 return False
             if self._f9_pressed():
-                self.pause("Paused (F9)")
+                self.pause(REASON_F9)
             if self._pause.is_set():
                 return False
             step = min(POLL_INTERVAL, self._remaining)
@@ -153,6 +165,8 @@ class Typist:
                 if self._stop.is_set() or self._esc():
                     self._stop.set()
                     return False
+                if self._f9_pressed():
+                    self.pause(REASON_F9)
                 if self._pause.is_set():
                     return True
                 self.sleep(POLL_INTERVAL)
@@ -197,7 +211,8 @@ class Typist:
         if not self._wait():
             return False
         if self.target is not None and self.b.foreground() != self.target:
-            self.pause("Paused - you switched windows")
+            gone = window_is_gone(self.b, self.target)
+            self.pause(REASON_CLOSED if gone else REASON_SWITCHED)
             return False
         if char in FORMAT_KEYS:
             self.b.toggle_format(char)

@@ -102,10 +102,10 @@ class WindowsInput:
         """Report true pixel coordinates to the OS so clicks land accurately."""
         try:
             ctypes.windll.shcore.SetProcessDpiAwareness(2)
-        except Exception:
+        except (AttributeError, OSError):
             try:
                 self.user32.SetProcessDPIAware()
-            except Exception:
+            except (AttributeError, OSError):
                 pass
 
     def _declare_api(self, wintypes):
@@ -119,6 +119,7 @@ class WindowsInput:
         api.GetAncestor.restype = wintypes.HWND
         api.GetForegroundWindow.restype = wintypes.HWND
         api.SetForegroundWindow.argtypes = (wintypes.HWND,)
+        api.IsWindow.argtypes = (wintypes.HWND,)
         api.IsIconic.argtypes = (wintypes.HWND,)
         api.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
         api.GetWindowTextW.argtypes = (wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
@@ -193,6 +194,10 @@ class WindowsInput:
         buffer = self.ctypes.create_unicode_buffer(MAX_TITLE_CHARS)
         self.user32.GetWindowTextW(hwnd, buffer, MAX_TITLE_CHARS)
         return buffer.value
+
+    def window_exists(self, hwnd):
+        """False once the window has been destroyed."""
+        return bool(self.user32.IsWindow(hwnd))
 
     def foreground(self):
         """Handle of the window that currently has keyboard focus."""

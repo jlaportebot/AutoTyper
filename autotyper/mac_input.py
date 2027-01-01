@@ -236,6 +236,10 @@ class MacInput:
                 return window
         return None
 
+    def window_exists(self, handle):
+        """False once the window is no longer on screen."""
+        return self._find_window(handle) is not None
+
     def foreground(self):
         """Window number of the frontmost application window."""
         windows = self._normal_windows()

@@ -1,5 +1,6 @@
 """Chooses the input backend that matches the running operating system."""
 
+import os
 import sys
 
 from .errors import InputBackendError
@@ -9,6 +10,19 @@ BACKEND_MACOS = "macos"
 BACKEND_LINUX = "linux"
 BACKEND_UNSUPPORTED = "unsupported"
 XLIB_PACKAGE = "python-xlib"
+WAYLAND_WARNING = (
+    "Wayland session: only XWayland apps can be picked and typed into. "
+    "For other apps, log in to an X11 session."
+)
+
+
+def session_warning(environ=None):
+    """What the user should know about this desktop session, or an empty string."""
+    environ = os.environ if environ is None else environ
+    is_wayland = environ.get("XDG_SESSION_TYPE") == "wayland" or environ.get("WAYLAND_DISPLAY")
+    if backend_name() == BACKEND_LINUX and is_wayland:
+        return WAYLAND_WARNING
+    return ""
 
 
 def backend_name():
