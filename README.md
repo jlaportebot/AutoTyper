@@ -14,9 +14,12 @@ typo that it notices a few keys later, backspaces over and fixes. Paste formatte
 Docs, Word or a web page and it keeps the **bold**, *italic* and underline, and the paragraphs,
 blank lines and tabs too.
 
-It is meant for writing into anything that monitors how you type: timed
-writing platforms, prose trainers, typing tutors, form fillers you have to
-"write" yourself, and any app that accepts real keyboard input.
+Use it wherever text has to be typed rather than pasted: demos and screen
+recordings, apps and forms that refuse paste, accessibility when typing by hand
+is difficult, repetitive entry, and testing how input fields handle real key
+events. On Linux it needs an X11 session (or XWayland apps).
+
+![The AutoTyper window](docs/screenshot.png)
 
 [![CI](https://github.com/jlaportebot/AutoTyper/actions/workflows/ci.yml/badge.svg)](https://github.com/jlaportebot/AutoTyper/actions/workflows/ci.yml)
 [![Windows build](https://github.com/jlaportebot/AutoTyper/actions/workflows/build-windows.yml/badge.svg)](https://github.com/jlaportebot/AutoTyper/actions/workflows/build-windows.yml)
@@ -33,7 +36,7 @@ writing platforms, prose trainers, typing tutors, form fillers you have to
 Grab the file for your system from the
 [Releases page](https://github.com/jlaportebot/AutoTyper/releases/latest). Each
 one is self-contained — no Python installation required. In the names below,
-`<version>` is the release number, for example `1.4.0`.
+`<version>` is the release number, for example `1.4.1`.
 
 | System | File |
 | --- | --- |
@@ -195,6 +198,7 @@ AutoTyper clicks the target and starts typing.
 | --- | --- |
 | `F9` | Pause / resume. Resumes from the exact character it stopped on. |
 | `Esc` | Stop the session. |
+| `Tab` / `Shift+Tab` | In the main window, move between buttons and sliders (`Ctrl+Tab` leaves the text box); `Space` or `Enter` presses a button. |
 | **Pause** button | Same as `F9`. |
 | **Stop** button | Same as `Esc`. |
 
@@ -214,11 +218,11 @@ in `settings.json` inside the AutoTyper settings folder:
 
 ---
 
-## What makes it look human
+## How the typing works
 
 AutoTyper does not paste text — it sends real keystrokes through the
 operating system's own input layer, one Unicode code point at a time, so the
-target app sees a genuine keyboard user:
+target app receives keyboard events instead of a pasted block:
 
 | System | Input mechanism |
 | --- | --- |
@@ -271,6 +275,7 @@ AutoTyper/
 │   ├── settings.py     # persisted preferences (per-OS config folder)
 │   ├── typos.py        # realistic typos and their corrections (pure functions)
 │   ├── widgets.py      # flat button + slider widgets
+│   ├── window.py       # DPI scaling and window placement
 │   └── win_input.py    # Windows SendInput / mouse / window API layer
 ├── tests/              # unit, UI and packaging tests (no real OS input needed)
 ├── assets/             # icons (.ico, .icns, .png) and logo
@@ -338,7 +343,7 @@ Every build can check itself without typing anything:
 
 ### Release
 
-Pushing a tag such as `v1.4.0` runs `release.yml`: it builds, smoke-tests and
+Pushing a tag such as `v1.4.1` runs `release.yml`: it builds, smoke-tests and
 publishes the Windows, macOS and Linux files in one release.
 
 ---

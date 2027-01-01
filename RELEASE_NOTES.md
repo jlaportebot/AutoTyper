@@ -1,32 +1,32 @@
-# AutoTyper v1.4.0
+# AutoTyper v1.4.1
 
-**Timed breaks: type for a while, rest, repeat.**
+**Fixes for the floating control bar, window placement and error cases.**
 
 ![AutoTyper icon](assets/autotyper-logo.png)
 
 ## What's new
 
-- **Break every / Break for.** AutoTyper now rests for a few seconds every so
-  often. For example, *every 10 seconds, rest 2 seconds*, or *every 15 seconds,
-  rest 3 seconds*. Both are sliders (0 seconds = no breaks).
-  - Neither number is exact: the interval varies by 15% and each rest by 25%,
-    so it never looks mechanical.
-  - Time spent paused with `F9` does not count towards the next break.
-  - The time estimate includes the breaks, and the settings are remembered.
-- Works together with typos and formatting.
-
-Breaks are off by default. Everything from v1.2.0 (typos) and v1.3.0 (kept
-formatting) is still here.
+- **Linux:** the floating control bar no longer comes up blank under openbox,
+  and the main window returns to where it was after typing.
+- A picked window that has since been closed is no longer clicked through; you
+  are asked to pick again.
+- `F9` also works during the resume countdown.
+- A Wayland session now says which windows can be typed into.
+- A file that cannot be opened shows a message, and settings are saved without
+  risk of a half-written file.
+- Buttons work from the keyboard and show focus, slider handles are visible,
+  the window scales on high-DPI screens, and a short window no longer cuts off
+  **Go**.
 
 ## Download
 
 | System | File |
 | --- | --- |
 | Windows (64-bit) | `AutoTyper.exe` or `AutoTyper-windows-x64.zip` |
-| macOS, Apple Silicon | `AutoTyper-1.4.0-macos-arm64.dmg` |
-| macOS, Intel | `AutoTyper-1.4.0-macos-x64.dmg` |
-| Linux, x86_64 | `AutoTyper-1.4.0-linux-x86_64.AppImage` |
-| Linux, ARM64 | `AutoTyper-1.4.0-linux-aarch64.AppImage` |
+| macOS, Apple Silicon | `AutoTyper-1.4.1-macos-arm64.dmg` |
+| macOS, Intel | `AutoTyper-1.4.1-macos-x64.dmg` |
+| Linux, x86_64 | `AutoTyper-1.4.1-linux-x86_64.AppImage` |
+| Linux, ARM64 | `AutoTyper-1.4.1-linux-aarch64.AppImage` |
 
 No Python installation is needed for any of them.
 
